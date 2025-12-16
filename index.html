@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>GreenRust - Premium Store</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        rust: { bg: '#0b0d0e', card: '#141618', primary: '#22c55e', hover: '#16a34a', vip: '#facc15' },
+                    },
+                    animation: { 'spin-slow': 'spin 3s linear infinite' }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #0b0d0e; color: white; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #22c55e; border-radius: 3px; }
+        .glass { background: rgba(20, 22, 24, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.05); }
+        .sidebar-link.active { background: rgba(34, 197, 94, 0.1); border-right: 3px solid #22c55e; color: #22c55e; }
+        .roulette-wrapper { width: 100%; overflow: hidden; position: relative; height: 160px; background: #08090a; border-radius: 8px; border: 1px solid #333; }
+        .roulette-strip { display: flex; height: 100%; will-change: transform; }
+        .roulette-item { min-width: 140px; height: 100%; border-right: 1px solid #222; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+        .roulette-item img { width: 80px; height: 80px; object-fit: contain; }
+        .picker-line { position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; background: #22c55e; z-index: 10; transform: translateX(-50%); box-shadow: 0 0 10px #22c55e; }
+        .chat-bubble { max-width: 80%; padding: 10px 14px; border-radius: 12px; margin-bottom: 8px; font-size: 14px; line-height: 1.4; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .chat-me { background: #22c55e; color: black; font-weight: 500; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .chat-other { background: #333; color: white; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .chat-admin { background: #eab308; color: black; font-weight: 600; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #ca8a04; }
+        
+        .item-selector-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; max-height: 400px; overflow-y: auto; padding-right: 5px; }
+        .item-selector-card { background: rgba(255,255,255,0.05); border: 1px solid transparent; border-radius: 6px; padding: 5px; cursor: pointer; text-align: center; transition: all 0.2s; }
+        .item-selector-card:hover { border-color: #22c55e; background: rgba(34, 197, 94, 0.1); }
+        .item-selector-card img { width: 100%; height: 50px; object-fit: contain; margin-bottom: 5px; }
+        .item-selector-card div { font-size: 10px; color: #aaa; line-height: 1.1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .wiki-cmd { cursor: pointer; color: #4ade80; font-family: monospace; background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px; transition: all 0.2s; display: inline-block; margin-bottom: 2px; }
+        .wiki-cmd:hover { background: rgba(34, 197, 94, 0.2); color: white; }
+        .wiki-category { font-weight: bold; color: #aaa; text-transform: uppercase; font-size: 0.7rem; margin-top: 10px; margin-bottom: 5px; letter-spacing: 1px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-rust-card border-r border-white/5 flex flex-col z-20 shrink-0">
+        <div class="h-20 flex items-center justify-center gap-2 border-b border-white/5">
+            <i class="fa-solid fa-biohazard text-3xl text-rust-primary"></i>
+            <span class="text-xl font-bold tracking-widest">GREEN<span class="text-rust-primary">RUST</span></span>
+        </div>
+        
+        <nav class="flex-1 p-4 space-y-2 overflow-y-auto">
+            <div class="text-xs text-gray-500 font-bold uppercase ml-3 mb-1 mt-2">Магазин</div>
+            <button onclick="switchTab('items')" class="sidebar-link active w-full text-left p-3 rounded hover:bg-white/5 transition flex items-center gap-3"><i class="fa-solid fa-gun"></i> Предметы</button>
+            <button onclick="switchTab('vips')" class="sidebar-link w-full text-left p-3 rounded hover:bg-white/5 transition flex items-center gap-3"><i class="fa-solid fa-crown text-yellow-400"></i> Привилегии</button>
+            <button onclick="switchTab('cases')" class="sidebar-link w-full text-left p-3 rounded hover:bg-white/5 transition flex items-center gap-3"><i class="fa-solid fa-box-open"></i> Кейсы</button>
+
+            <div class="text-xs text-gray-500 font-bold uppercase ml-3 mb-1 mt-6">Профиль</div>
+            <button onclick="switchTab('inventory')" class="sidebar-link w-full text-left p-3 rounded hover:bg-white/5 transition flex items-center gap-3"><i class="fa-solid fa-briefcase"></i> Инвентарь</button>
+            <button onclick="switchTab('support')" class="sidebar-link w-full text-left p-3 rounded hover:bg-white/5 transition flex items-center gap-3"><i class="fa-solid fa-headset"></i> Поддержка</button>
+            <button onclick="switchTab('wiki')" class="sidebar-link w-full text-left p-3 rounded hover:bg-white/5 transition flex items-center gap-3"><i class="fa-solid fa-book"></i> Wiki</button>
+            
+            <button id="admin-btn" onclick="switchTab('admin')" class="hidden w-full text-left p-3 rounded hover:bg-red-500/10 text-red-500 transition flex justify-between items-center gap-3 mt-4 border border-red-500/20 group">
+                <div class="flex items-center gap-3"><i class="fa-solid fa-user-shield"></i> Админ панель</div>
+                <span id="ticket-badge" class="hidden bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded-full shadow-lg group-hover:bg-red-500">0</span>
+            </button>
+        </nav>
+
+        <div id="auth-block" class="p-4 border-t border-white/5 bg-[#0e1011]">
+            <a href="/auth/steam" class="block w-full bg-[#1b2838] text-center py-2 rounded text-sm font-bold hover:bg-[#2a475e] transition"><i class="fa-brands fa-steam"></i> ВОЙТИ</a>
+        </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="flex-1 overflow-y-auto relative bg-[url('https://files.facepunch.com/paddy/20230601/header.jpg')] bg-cover bg-fixed">
+        <div class="absolute inset-0 bg-rust-bg/95 backdrop-blur-sm z-0"></div>
+        <div class="relative z-10 p-8 min-h-full">
+            <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2"></div>
+
+            <!-- TABS -->
+            <div id="tab-items"><h2 class="text-3xl font-bold mb-6">Магазин <span class="text-rust-primary">Предметов</span></h2><div id="items-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"></div></div>
+            <div id="tab-vips" class="hidden"><h2 class="text-3xl font-bold mb-6">Магазин <span class="text-yellow-400">Привилегий</span></h2><div id="vips-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div></div>
+            <div id="tab-cases" class="hidden"><h2 class="text-3xl font-bold mb-6">Открытие <span class="text-rust-primary">Кейсов</span></h2><div id="cases-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div></div>
+            <div id="tab-inventory" class="hidden"><h2 class="text-3xl font-bold mb-6">Ваш <span class="text-rust-primary">Инвентарь</span></h2><div class="mb-4 text-gray-400 text-sm bg-rust-card p-4 rounded border border-white/5"><i class="fa-solid fa-circle-info text-rust-primary mr-2"></i> Введите команду <span class="text-white font-mono font-bold">/store</span> в игре.</div><div id="inventory-grid" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6"></div></div>
+            
+            <!-- WIKI -->
+            <div id="tab-wiki" class="hidden">
+                <h2 class="text-3xl font-bold mb-6">Справочник <span class="text-rust-primary">Wiki</span></h2>
+                <input type="text" id="wiki-global-search" onkeyup="renderWiki()" placeholder="Поиск предмета..." class="w-full bg-black/40 border border-white/10 rounded p-3 mb-6 focus:border-rust-primary outline-none text-white">
+                <div id="wiki-container" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4"></div>
+            </div>
+
+            <!-- SUPPORT -->
+            <div id="tab-support" class="hidden h-full flex flex-col">
+                <h2 class="text-3xl font-bold mb-6">Чат с <span class="text-blue-500">Поддержкой</span></h2>
+                <div id="support-create-view" class="glass p-8 rounded-xl max-w-2xl mx-auto w-full">
+                    <h3 class="text-xl font-bold mb-2">Начать чат</h3>
+                    <p class="text-gray-400 mb-4 text-sm">Опишите проблему, и администратор подключится к чату.</p>
+                    <textarea id="support-init-msg" rows="5" class="w-full bg-black/40 border border-white/10 rounded p-4 text-white mb-4 focus:border-rust-primary outline-none" placeholder="Сообщение..."></textarea>
+                    <button onclick="createTicket()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-8 rounded">НАЧАТЬ ЧАТ</button>
+                </div>
+                <div id="support-chat-view" class="hidden flex-1 glass rounded-xl flex flex-col overflow-hidden max-w-4xl mx-auto w-full h-[600px]">
+                    <div class="p-4 border-b border-white/10 flex justify-between items-center bg-white/5"><div class="font-bold flex items-center gap-2"><i class="fa-solid fa-headset text-blue-500"></i> Администратор</div></div>
+                    <div id="chat-messages" class="flex-1 overflow-y-auto p-4 flex flex-col gap-2 bg-black/20"></div>
+                    <div class="p-4 border-t border-white/10 bg-white/5 flex gap-2"><input id="chat-input" type="text" class="flex-1 bg-black/40 border border-white/10 rounded p-3 text-white focus:border-blue-500 outline-none" placeholder="Введите сообщение..." onkeypress="if(event.key==='Enter') sendChatMessage()"><button onclick="sendChatMessage()" class="bg-blue-600 hover:bg-blue-500 text-white px-6 rounded"><i class="fa-solid fa-paper-plane"></i></button></div>
+                </div>
+            </div>
+
+            <!-- ADMIN PANEL -->
+            <div id="tab-admin" class="hidden pb-20">
+                <h2 class="text-3xl font-bold mb-6 text-red-500">Админ Панель</h2>
+                
+                <div class="flex gap-4 mb-6 border-b border-white/10 pb-4">
+                    <button onclick="switchAdminSub('adm-tickets')" class="adm-sub-btn text-white bg-white/10 px-4 py-2 rounded transition">Тикеты</button>
+                    <button onclick="switchAdminSub('adm-shop')" class="adm-sub-btn text-gray-400 hover:text-white px-4 py-2 rounded transition">Конструктор Магазина</button>
+                    <button onclick="switchAdminSub('adm-builder')" class="adm-sub-btn text-gray-400 hover:text-white px-4 py-2 rounded transition">Конструктор Кейсов</button>
+                </div>
+
+                <!-- SUB: TICKETS -->
+                <div id="adm-tickets" class="adm-sub-tab">
+                    <div class="glass p-6 rounded-xl flex flex-col min-h-[500px]">
+                        <h3 class="text-xl font-bold mb-4 border-b border-white/10 pb-2 text-blue-400">Активные Чаты <span id="tickets-count-title" class="text-xs bg-white/10 px-2 py-1 rounded ml-2 text-white">0</span></h3>
+                        <div class="flex flex-1 gap-4 overflow-hidden">
+                            <div id="adm-chat-list" class="w-1/3 border-r border-white/10 overflow-y-auto pr-2 space-y-2"></div>
+                            <div id="adm-chat-window" class="flex-1 flex flex-col bg-black/20 rounded-lg overflow-hidden hidden">
+                                <div class="p-3 bg-white/5 border-b border-white/10 flex justify-between items-center"><span class="font-bold" id="adm-chat-user">User</span><button onclick="adminCloseTicket()" class="text-xs text-red-500 hover:text-white border border-red-500/30 px-2 py-1 rounded">Закрыть</button></div>
+                                <div id="adm-chat-messages" class="flex-1 overflow-y-auto p-4 flex flex-col gap-2"></div>
+                                <div class="p-3 bg-white/5 border-t border-white/10 flex gap-2"><input id="adm-chat-input" type="text" class="flex-1 bg-black/40 border border-white/10 rounded p-2 text-white text-sm" placeholder="Ответ..." onkeypress="if(event.key==='Enter') adminSendMsg()"><button onclick="adminSendMsg()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 rounded"><i class="fa-solid fa-paper-plane"></i></button></div>
+                            </div>
+                            <div id="adm-chat-placeholder" class="flex-1 flex items-center justify-center text-gray-500">Выберите чат слева</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB: SHOP BUILDER -->
+                <div id="adm-shop" class="adm-sub-tab hidden">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 h-[600px]">
+                        <!-- Visual Builder -->
+                        <div class="glass p-6 rounded-xl flex flex-col">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-xl font-bold"><i class="fa-solid fa-cart-plus mr-2"></i> Выберите предмет</h3>
+                                <input type="text" id="shop-builder-search" onkeyup="renderShopBuilder()" placeholder="Поиск..." class="bg-black/40 border border-white/10 rounded px-2 py-1 text-sm outline-none w-32">
+                            </div>
+                            <div id="shop-builder-grid" class="item-selector-grid flex-1"></div>
+                            <button onclick="document.getElementById('manual-shop-add').classList.toggle('hidden')" class="mt-4 text-xs text-gray-500 hover:text-white underline">Ручное добавление (для VIP/Kit)</button>
+                        </div>
+
+                        <!-- Product List -->
+                        <div class="glass p-6 rounded-xl flex flex-col">
+                            <h3 class="text-xl font-bold mb-4">Список Товаров</h3>
+                            <div id="adm-products-list" class="space-y-1 flex-1 overflow-y-auto pr-2"></div>
+                        </div>
+                    </div>
+
+                    <!-- Manual Add Form (Hidden by default) -->
+                    <div id="manual-shop-add" class="hidden fixed inset-0 z-[70] bg-black/90 flex items-center justify-center backdrop-blur-sm p-4">
+                        <div class="bg-rust-card border border-white/10 rounded-xl max-w-lg w-full p-6 shadow-2xl relative">
+                            <button onclick="document.getElementById('manual-shop-add').classList.add('hidden')" class="absolute top-4 right-4 text-gray-500 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+                            <h3 class="text-xl font-bold mb-4">Ручное добавление</h3>
+                            <div class="space-y-3">
+                                <input id="adm-prod-name" type="text" placeholder="Название" class="w-full bg-black/40 border border-white/10 rounded p-2 text-sm text-white">
+                                <input id="adm-prod-price" type="number" placeholder="Цена" class="w-full bg-black/40 border border-white/10 rounded p-2 text-sm text-white">
+                                <input id="adm-prod-img" type="text" placeholder="URL Картинки" class="w-full bg-black/40 border border-white/10 rounded p-2 text-sm text-white">
+                                <input id="adm-prod-cmd" type="text" placeholder="Команда ({steamid})" class="w-full bg-black/40 border border-white/10 rounded p-2 text-sm text-white font-mono">
+                                <textarea id="adm-prod-desc" rows="3" placeholder="Описание..." class="w-full bg-black/40 border border-white/10 rounded p-2 text-sm text-white"></textarea>
+                                <select id="adm-prod-cat" class="w-full bg-black/40 border border-white/10 rounded p-2 text-sm text-white"><option value="kit">Kit</option><option value="res">Ресурсы</option><option value="vip">VIP</option></select>
+                                <button onclick="adminAddProduct()" class="w-full bg-rust-primary text-black font-bold py-2 rounded hover:bg-green-400">ДОБАВИТЬ</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB: CASE BUILDER -->
+                <div id="adm-builder" class="adm-sub-tab hidden">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Case Management -->
+                        <div class="glass p-6 rounded-xl h-fit">
+                            <h3 class="text-xl font-bold mb-4"><i class="fa-solid fa-box mr-2"></i> Кейсы</h3>
+                            <div class="space-y-3 mb-6">
+                                <input id="adm-case-name" type="text" placeholder="Название кейса" class="w-full bg-black/40 border border-white/10 rounded p-2 text-sm text-white">
+                                <input id="adm-case-price" type="number" placeholder="Цена" class="w-full bg-black/40 border border-white/10 rounded p-2 text-sm text-white">
+                                <input id="adm-case-img" type="text" placeholder="URL Картинки" class="w-full bg-black/40 border border-white/10 rounded p-2 text-sm text-white">
+                                <div class="flex gap-2">
+                                    <button id="btn-create-case" onclick="adminAddCase()" class="flex-1 bg-blue-600 text-white font-bold py-2 rounded hover:bg-blue-500">СОЗДАТЬ</button>
+                                    <button id="btn-update-case" onclick="adminUpdateCase()" class="hidden flex-1 bg-yellow-500 text-black font-bold py-2 rounded hover:bg-yellow-400">СОХРАНИТЬ</button>
+                                    <button id="btn-cancel-case" onclick="cancelEditCase()" class="hidden bg-gray-600 text-white font-bold px-3 rounded hover:bg-gray-500">X</button>
+                                </div>
+                            </div>
+                            <div class="text-xs text-gray-500 font-bold mb-2">ВЫБЕРИТЕ КЕЙС:</div>
+                            <div id="adm-cases-list" class="space-y-1 max-h-60 overflow-y-auto pr-2"></div>
+                        </div>
+
+                        <!-- Drop Builder -->
+                        <div class="glass p-6 rounded-xl h-fit col-span-2">
+                            <div class="flex justify-between items-center mb-4 border-b border-white/10 pb-2">
+                                <h3 class="text-xl font-bold"><i class="fa-solid fa-screwdriver-wrench mr-2"></i> Конструктор Дропа</h3>
+                                <input type="text" id="case-builder-search" onkeyup="renderCaseBuilder()" placeholder="Поиск..." class="bg-black/40 border border-white/10 rounded px-2 py-1 text-sm outline-none text-white">
+                            </div>
+                            <div id="builder-step-1" class="text-center text-gray-500 py-10">Сначала выберите кейс в левой колонке!</div>
+                            <div id="builder-step-2" class="hidden">
+                                <div class="grid grid-cols-2 gap-4 h-[500px]">
+                                    <div class="border-r border-white/10 pr-4 flex flex-col">
+                                        <div class="font-bold text-sm mb-2 text-rust-primary">Содержимое Кейса:</div>
+                                        <div id="adm-case-items-list" class="space-y-1 flex-1 overflow-y-auto pr-2 text-sm text-gray-400"></div>
+                                    </div>
+                                    <div class="flex flex-col">
+                                        <div class="font-bold text-sm mb-2 text-white">Добавить Предмет:</div>
+                                        <div id="case-builder-grid" class="item-selector-grid flex-1"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODALS -->
+    <div id="info-modal" class="fixed inset-0 z-50 bg-black/90 hidden flex items-center justify-center backdrop-blur-sm p-4"><div class="bg-rust-card border border-white/10 rounded-xl max-w-lg w-full p-6 shadow-2xl relative"><button onclick="document.getElementById('info-modal').classList.add('hidden')" class="absolute top-4 right-4 text-gray-500 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button><div class="text-center mb-6"><img id="info-img" src="" class="h-32 mx-auto mb-4 object-contain drop-shadow-lg"><h3 id="info-title" class="text-3xl font-bold text-white uppercase">TITLE</h3></div><div id="info-desc" class="bg-black/30 p-4 rounded text-gray-300 text-sm whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto"></div><button onclick="document.getElementById('info-modal').classList.add('hidden')" class="mt-6 w-full bg-white/10 hover:bg-white/20 text-white font-bold py-2 rounded transition">ЗАКРЫТЬ</button></div></div>
+    <div id="case-modal" class="fixed inset-0 z-50 bg-black/95 hidden flex flex-col items-center justify-center backdrop-blur-md"><h2 id="case-title" class="text-3xl font-bold mb-8 text-white uppercase tracking-widest">Opening...</h2><div class="roulette-wrapper mb-8 shadow-[0_0_50px_rgba(34,197,94,0.3)] border-rust-primary/50"><div class="picker-line"></div><div id="roulette-strip" class="roulette-strip"></div></div><div id="win-display" class="hidden flex flex-col items-center animate-[bounce_1s]"><div class="text-gray-400 mb-2">Вы выиграли:</div><h3 id="win-name" class="text-4xl font-bold text-rust-primary mb-6">AK-47</h3><button onclick="closeCaseModal()" class="bg-white text-black font-bold px-8 py-3 rounded hover:bg-gray-200">ЗАБРАТЬ</button></div></div>
+
+    <!-- UNIVERSAL ITEM ADD MODAL -->
+    <div id="add-item-modal" class="fixed inset-0 z-[80] bg-black/90 hidden flex items-center justify-center backdrop-blur-sm p-4">
+        <div class="bg-rust-card border border-white/10 rounded-xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 class="text-xl font-bold mb-4 text-center text-white" id="aim-title">Добавить</h3>
+            <div class="text-center mb-4">
+                <img id="aim-img" src="" class="h-20 mx-auto mb-2">
+                <div id="aim-name" class="font-bold text-rust-primary">Name</div>
+            </div>
+            
+            <div class="space-y-3">
+                <!-- FOR SHOP -->
+                <div id="aim-shop-fields" class="hidden space-y-3">
+                    <input id="aim-price" type="number" placeholder="Цена (RUB)" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white text-center">
+                    <select id="aim-cat" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white text-center"><option value="res">Ресурсы</option><option value="kit">Kit</option></select>
+                </div>
+                <!-- FOR CASE -->
+                <div id="aim-case-fields" class="hidden space-y-3">
+                    <input id="aim-chance" type="number" placeholder="Шанс (Вес)" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white text-center">
+                </div>
+                <!-- COMMON -->
+                <input id="aim-amount" type="number" value="1" placeholder="Количество" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white text-center">
+            </div>
+            
+            <div class="flex gap-2 mt-6">
+                <button onclick="confirmAddItem()" class="flex-1 bg-rust-primary text-black font-bold py-2 rounded">СОХРАНИТЬ</button>
+                <button onclick="document.getElementById('add-item-modal').classList.add('hidden')" class="bg-gray-700 text-white px-4 rounded">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // === RUST DB ===
+        const RUST_ITEMS = [
+            {name: "Assault Rifle", shortname: "rifle.ak"}, {name: "Bolt Action Rifle", shortname: "rifle.bolt"}, {name: "L96 Rifle", shortname: "rifle.l96"}, {name: "M249", shortname: "lmg.m249"}, {name: "LR-300", shortname: "rifle.lr300"}, {name: "MP5A4", shortname: "smg.mp5"}, {name: "Thompson", shortname: "smg.thompson"}, {name: "Custom SMG", shortname: "smg.2"}, {name: "Semi-Automatic Rifle", shortname: "rifle.semiauto"}, {name: "Python Revolver", shortname: "pistol.python"}, {name: "Revolver", shortname: "pistol.revolver"}, {name: "Pump Shotgun", shortname: "shotgun.pump"}, {name: "Spas-12", shortname: "shotgun.spas12"}, {name: "Rocket Launcher", shortname: "rocket.launcher"},
+            {name: "Timed Explosive Charge", shortname: "explosive.timed"}, {name: "Rocket", shortname: "ammo.rocket.basic"}, {name: "High Velocity Rocket", shortname: "ammo.rocket.hv"}, {name: "Incendiary Rocket", shortname: "ammo.rocket.fire"}, {name: "Satchel Charge", shortname: "explosive.satchel"}, {name: "Explosive 5.56 Rifle Ammo", shortname: "ammo.rifle.explosive"}, {name: "5.56 Rifle Ammo", shortname: "ammo.rifle"}, {name: "Pistol Ammo", shortname: "ammo.pistol"},
+            {name: "Scrap", shortname: "scrap"}, {name: "Stones", shortname: "stones"}, {name: "Wood", shortname: "wood"}, {name: "Metal Fragments", shortname: "metal.fragments"}, {name: "High Quality Metal", shortname: "metal.refined"}, {name: "Sulfur", shortname: "sulfur"}, {name: "Low Grade Fuel", shortname: "lowgradefuel"},
+            {name: "Medical Syringe", shortname: "syringe.medical"}, {name: "Large Medkit", shortname: "large.medkit"},
+            {name: "Metal Facemask", shortname: "metal.facemask"}, {name: "Metal Chestplate", shortname: "metal.plate.torso"}, {name: "Roadsign Kilt", shortname: "roadsign.kilt"}, {name: "Roadsign Jacket", shortname: "roadsign.jacket"}, {name: "Hazmat Suit", shortname: "hazmatsuit"},
+            {name: "Supply Signal", shortname: "supply.signal"}, {name: "Auto Turret", shortname: "autoturret"}, {name: "Wind Turbine", shortname: "generator.wind.scrap"}
+        ];
+        function getItemImg(shortname) { return `https://files.facepunch.com/rust/item/${shortname}_512.png`; }
+
+        // === GLOBALS ===
+        let currentUser = null;
+        let activeTicketId = null;
+        let adminActiveTicketId = null;
+        let chatInterval = null;
+        let isSpinning = false;
+        
+        let selectedCaseId = null; // FIXED CASE SELECTION
+        let selectedItem = null;   // FOR BUILDER MODAL
+        let builderMode = null;    // 'shop' or 'case'
+
+        // === INIT ===
+        window.onload = async () => {
+            await checkAuth();
+            await loadProducts();
+            await loadCases();
+            renderWiki(); 
+            renderShopBuilder();
+            renderCaseBuilder();
+            if(currentUser && currentUser.isAdmin) { 
+                loadAdminLists(); 
+                loadAdminTickets(); 
+                setInterval(loadAdminTickets, 5000); 
+            }
+        };
+
+        // === NAVIGATION ===
+        function switchTab(id) {
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+            event.currentTarget.classList.add('active'); 
+            ['items', 'vips', 'cases', 'inventory', 'support', 'wiki', 'admin'].forEach(t => document.getElementById(`tab-${t}`).classList.add('hidden'));
+            document.getElementById(`tab-${id}`).classList.remove('hidden');
+            if(id === 'inventory') loadInventory();
+            if(id === 'support') initUserSupport();
+            if(id === 'admin') { loadAdminLists(); loadAdminTickets(); }
+            if(id !== 'support' && id !== 'admin' && chatInterval) { clearInterval(chatInterval); chatInterval = null; }
+        }
+        function switchAdminSub(id) {
+            document.querySelectorAll('.adm-sub-btn').forEach(b => { b.classList.remove('bg-white/10','text-white'); b.classList.add('text-gray-400'); });
+            event.currentTarget.classList.remove('text-gray-400'); event.currentTarget.classList.add('bg-white/10','text-white');
+            ['adm-tickets', 'adm-shop', 'adm-builder'].forEach(t => document.getElementById(t).classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        // === AUTH ===
+        async function checkAuth() { try { const res = await fetch('/api/user'); const user = await res.json(); if (user) { currentUser = user; document.getElementById('auth-block').innerHTML = `<div class="flex items-center gap-3"><img src="${user.avatar}" class="w-12 h-12 rounded border border-rust-primary"><div class="flex-1 min-w-0"><div class="font-bold truncate text-sm">${user.username}</div><div class="text-rust-primary font-mono text-sm"><span id="balance">${user.balance}</span> ₽</div></div><a href="/logout" class="text-gray-500 hover:text-white"><i class="fa-solid fa-right-from-bracket"></i></a></div>`; if(user.isAdmin) { document.getElementById('admin-btn').classList.remove('hidden'); checkAdminBadge(); setInterval(checkAdminBadge, 10000); } } } catch(e) {} }
+        async function checkAdminBadge() { const res = await fetch('/api/admin/tickets'); const t = await res.json(); const badge = document.getElementById('ticket-badge'); if(t.length > 0) { badge.innerText = t.length; badge.classList.remove('hidden'); } else badge.classList.add('hidden'); }
+
+        // === MAIN LOGIC ===
+        async function loadProducts() { const res = await fetch('/api/products'); const items = await res.json(); const itemsGrid = document.getElementById('items-grid'); const vipsGrid = document.getElementById('vips-grid'); itemsGrid.innerHTML = ''; vipsGrid.innerHTML = ''; items.forEach(i => { const c = `<div class="glass p-4 rounded-xl hover:border-rust-primary/50 transition group relative overflow-hidden ${i.category==='vip'?'border-yellow-500/30':''}"><div class="absolute top-2 right-2 cursor-pointer text-gray-500 hover:text-white z-10" onclick="showProductInfo(${i.id})"><i class="fa-solid fa-circle-info"></i></div><div class="h-32 flex items-center justify-center mb-4 relative"><img src="${i.image_url}" class="h-24 object-contain group-hover:scale-110 transition drop-shadow-lg"></div><div class="font-bold text-lg truncate ${i.category==='vip'?'text-yellow-400':'text-white'}">${i.name}</div><div class="flex justify-between items-center bg-black/40 p-2 rounded mt-3"><span class="text-white font-bold ml-2">${i.price} ₽</span><button onclick="buyProduct(${i.id})" class="bg-rust-primary text-black font-bold px-4 py-1 rounded text-sm hover:bg-white transition">Купить</button></div></div>`; if(i.category==='vip') vipsGrid.innerHTML += c; else itemsGrid.innerHTML += c; }); }
+        async function buyProduct(id) { if(!currentUser)return showToast('Auth needed','error'); const res=await fetch('/api/buy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:id})}); const d=await res.json(); if(d.success){showToast(d.message,'success');document.getElementById('balance').innerText=d.newBalance;}else showToast(d.error,'error'); }
+        async function loadCases() { const res = await fetch('/api/cases'); const cases = await res.json(); document.getElementById('cases-grid').innerHTML = cases.map(c => `<div class="glass p-6 rounded-xl text-center hover:shadow-[0_0_30px_rgba(34,197,94,0.1)] transition group"><img src="${c.image_url}" class="w-32 h-32 mx-auto mb-4 object-contain group-hover:-translate-y-2 transition"><h3 class="text-2xl font-bold uppercase italic">${c.name}</h3><button onclick="openCase(${c.id}, '${c.name}', ${c.price})" class="mt-4 w-full bg-gradient-to-r from-rust-primary to-green-700 text-white font-bold py-3 rounded hover:brightness-110 transition">ОТКРЫТЬ ЗА ${c.price} ₽</button></div>`).join(''); }
+        async function openCase(id, n, p) { if(isSpinning) return; if(!currentUser) return showToast('Auth needed','error'); if(document.activeElement) document.activeElement.blur(); isSpinning = true; try { const iRes=await fetch(`/api/cases/${id}`); const items=await iRes.json(); if(!items.length) { isSpinning = false; return showToast('Empty case','error'); } const res=await fetch('/api/open-case',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({caseId:id})}); const r=await res.json(); if(!r.success) { isSpinning = false; return showToast(r.error,'error'); } document.getElementById('balance').innerText=r.newBalance; startRoulette(n, items, r.wonItem); } catch(e) { isSpinning = false; showToast('Error', 'error'); } }
+        function startRoulette(n, i, w) { const m=document.getElementById('case-modal'); const s=document.getElementById('roulette-strip'); const wd=document.getElementById('win-display'); m.classList.remove('hidden'); wd.classList.add('hidden'); document.getElementById('case-title').innerText=n; let h=''; for(let k=0;k<50;k++){const r=i[Math.floor(Math.random()*i.length)];h+=`<div class="roulette-item"><img src="${r.image_url}"></div>`;} h+=`<div class="roulette-item bg-rust-primary/10 border-b-2 border-rust-primary"><img src="${w.image_url}"></div>`; for(let k=0;k<5;k++){const r=i[Math.floor(Math.random()*i.length)];h+=`<div class="roulette-item"><img src="${r.image_url}"></div>`;} s.innerHTML=h; s.style.transition='none';s.style.transform='translateX(0)'; setTimeout(()=>{ const p=(50*141)-(document.querySelector('.roulette-wrapper').offsetWidth/2)+(141/2); s.style.transition='transform 6s cubic-bezier(0.15,0.85,0.35,1.0)'; s.style.transform=`translateX(-${p + Math.floor(Math.random()*80)-40}px)`; },100); setTimeout(()=>{wd.classList.remove('hidden');document.getElementById('win-name').innerText=w.name;},6200); }
+        function closeCaseModal() { document.getElementById('case-modal').classList.add('hidden'); isSpinning = false; }
+        
+        // === VISUAL BUILDERS ===
+        function renderShopBuilder() { renderGrid('shop-builder-grid', 'shop-builder-search', 'shop'); }
+        function renderCaseBuilder() { renderGrid('case-builder-grid', 'case-builder-search', 'case'); }
+        
+        function renderGrid(elemId, searchId, mode) {
+            const grid = document.getElementById(elemId);
+            const search = document.getElementById(searchId).value.toLowerCase();
+            grid.innerHTML = '';
+            RUST_ITEMS.forEach(item => {
+                if(item.name.toLowerCase().includes(search)) {
+                    grid.innerHTML += `<div class="item-selector-card" onclick="openItemModal('${item.shortname}', '${item.name}', '${mode}')"><img src="${getItemImg(item.shortname)}"><div>${item.name}</div></div>`;
+                }
+            });
+        }
+
+        function openItemModal(shortname, name, mode) {
+            builderMode = mode;
+            selectedItem = { shortname, name, img: getItemImg(shortname) };
+            
+            document.getElementById('aim-name').innerText = name;
+            document.getElementById('aim-img').src = selectedItem.img;
+            
+            if(mode === 'shop') {
+                document.getElementById('aim-title').innerText = "Добавить в Магазин";
+                document.getElementById('aim-shop-fields').classList.remove('hidden');
+                document.getElementById('aim-case-fields').classList.add('hidden');
+            } else {
+                if(!selectedCaseId) return showToast('Сначала выберите кейс!', 'error');
+                document.getElementById('aim-title').innerText = "Добавить в Кейс";
+                document.getElementById('aim-shop-fields').classList.add('hidden');
+                document.getElementById('aim-case-fields').classList.remove('hidden');
+            }
+            
+            document.getElementById('add-item-modal').classList.remove('hidden');
+        }
+
+        async function confirmAddItem() {
+            const amount = document.getElementById('aim-amount').value;
+            const command = `inventory.giveto {steamid} ${selectedItem.shortname} ${amount}`;
+            
+            if(builderMode === 'shop') {
+                const price = document.getElementById('aim-price').value;
+                const cat = document.getElementById('aim-cat').value;
+                if(!price) return showToast('Введите цену', 'error');
+                
+                const data = { name: selectedItem.name, price: price, image_url: selectedItem.img, rcon_command: command, category: cat, description: '' };
+                await fetch('/api/admin/products', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+                showToast('Товар добавлен', 'success');
+                loadAdminLists();
+            } 
+            else if (builderMode === 'case') {
+                const chance = document.getElementById('aim-chance').value;
+                const data = { case_id: selectedCaseId, name: selectedItem.name, chance: chance, image_url: selectedItem.img, command: command };
+                await fetch('/api/admin/case-items', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+                showToast('Предмет добавлен', 'success');
+                adminSelectCase(selectedCaseId);
+            }
+            
+            document.getElementById('add-item-modal').classList.add('hidden');
+        }
+
+        // === ADMIN LOGIC ===
+        async function loadAdminLists() {
+            const pRes = await fetch('/api/products'); const prods = await pRes.json();
+            document.getElementById('adm-products-list').innerHTML = prods.map(p => `<div class="flex justify-between items-center bg-white/5 p-2 rounded text-xs"><span>${p.name} (${p.price}р)</span><button onclick="adminDeleteProduct(${p.id})" class="text-red-500 hover:text-white"><i class="fa-solid fa-trash"></i></button></div>`).join('');
+            
+            const cRes = await fetch('/api/cases'); const cases = await cRes.json();
+            document.getElementById('adm-cases-list').innerHTML = cases.map(c => `
+                <div class="flex justify-between items-center bg-white/5 p-2 rounded text-xs mb-1">
+                    <div onclick="adminSelectCase(${c.id})" class="cursor-pointer flex-1 ${selectedCaseId === c.id ? 'text-rust-primary font-bold' : ''}">
+                        ${selectedCaseId === c.id ? '▶ ' : ''} #${c.id} - ${c.name}
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="adminEditCase(${c.id}, '${c.name}', ${c.price}, '${c.image_url}')" class="text-blue-400 hover:text-white"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick="adminDeleteCase(${c.id})" class="text-red-500 hover:text-white"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>`).join('');
+        }
+
+        async function adminSelectCase(id) {
+            selectedCaseId = id; // FIX: Global variable
+            loadAdminLists(); // Refresh highlight
+            
+            const res = await fetch(`/api/cases/${id}`); 
+            const items = await res.json();
+            const list = document.getElementById('adm-case-items-list'); 
+            list.innerHTML = items.length ? '' : '<div class="text-gray-500">Пусто</div>';
+            items.forEach(i => { 
+                list.innerHTML += `<div class="flex justify-between items-center bg-white/5 p-2 rounded mb-1"><div class="truncate text-xs flex-1">${i.name} (${i.chance}%)</div><button onclick="adminDeleteCaseItem(${i.id})" class="text-red-500 hover:text-white px-2"><i class="fa-solid fa-trash"></i></button></div>`; 
+            });
+            
+            document.getElementById('builder-step-1').classList.add('hidden');
+            document.getElementById('builder-step-2').classList.remove('hidden');
+        }
+
+        // Manual Product Add
+        async function adminAddProduct() { const d={name:document.getElementById('adm-prod-name').value,price:document.getElementById('adm-prod-price').value,image_url:document.getElementById('adm-prod-img').value,rcon_command:document.getElementById('adm-prod-cmd').value,category:document.getElementById('adm-prod-cat').value, description:document.getElementById('adm-prod-desc').value}; await fetch('/api/admin/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}); showToast('Added','success'); loadProducts(); loadAdminLists(); document.getElementById('manual-shop-add').classList.add('hidden'); }
+        async function adminDeleteProduct(id) { if(!confirm('Delete?')) return; await fetch(`/api/admin/products/${id}`, {method:'DELETE'}); loadProducts(); loadAdminLists(); }
+        // Manual Case Add
+        let editingCaseId = null;
+        async function adminAddCase() { const d={name:document.getElementById('adm-case-name').value,price:document.getElementById('adm-case-price').value,image_url:document.getElementById('adm-case-img').value}; await fetch('/api/admin/cases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}); showToast('Created','success'); loadCases(); loadAdminLists(); }
+        async function adminUpdateCase() { if(!editingCaseId) return; const d={name:document.getElementById('adm-case-name').value,price:document.getElementById('adm-case-price').value,image_url:document.getElementById('adm-case-img').value}; await fetch(`/api/admin/cases/${editingCaseId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}); showToast('Updated','success'); loadCases(); loadAdminLists(); cancelEditCase(); }
+        async function adminDeleteCase(id) { if(!confirm('Delete case?')) return; await fetch(`/api/admin/cases/${id}`, {method:'DELETE'}); loadCases(); loadAdminLists(); if(selectedCaseId === id) selectedCaseId = null; }
+        
+        function adminEditCase(id, name, price, img) { editingCaseId = id; document.getElementById('adm-case-name').value = name; document.getElementById('adm-case-price').value = price; document.getElementById('adm-case-img').value = img; document.getElementById('btn-create-case').classList.add('hidden'); document.getElementById('btn-update-case').classList.remove('hidden'); document.getElementById('btn-cancel-case').classList.remove('hidden'); adminSelectCase(id); }
+        function cancelEditCase() { editingCaseId = null; document.getElementById('adm-case-name').value = ''; document.getElementById('adm-case-price').value = ''; document.getElementById('adm-case-img').value = ''; document.getElementById('btn-create-case').classList.remove('hidden'); document.getElementById('btn-update-case').classList.add('hidden'); document.getElementById('btn-cancel-case').classList.add('hidden'); }
+        async function adminDeleteCaseItem(itemId) { if(!confirm('Удалить предмет?')) return; await fetch(`/api/admin/case-items/${itemId}`, {method: 'DELETE'}); adminSelectCase(selectedCaseId); }
+
+        // Helper
+        function renderWiki() { const c=document.getElementById('wiki-container'); const s=document.getElementById('wiki-global-search').value.toLowerCase(); c.innerHTML=''; RUST_ITEMS.forEach(i=>{ if(i.name.toLowerCase().includes(s)) c.innerHTML+=`<div class="bg-white/5 border border-white/10 rounded p-2 text-center hover:bg-white/10 transition"><img src="${getItemImg(i.shortname)}" class="h-12 mx-auto mb-2 object-contain"><div class="text-xs font-bold truncate">${i.name}</div><div class="text-[10px] text-gray-500 font-mono cursor-pointer hover:text-rust-primary" onclick="copyText('${i.shortname}')">${i.shortname}</div></div>`; }); }
+        function copyText(t) { navigator.clipboard.writeText(t); showToast('Copied','success'); }
+        function showProductInfo(id) { const p = allProducts.find(x => x.id === id); if(!p) return; document.getElementById('info-title').innerText = p.name; document.getElementById('info-img').src = p.image_url; document.getElementById('info-desc').innerText = p.description || "Описание отсутствует."; document.getElementById('info-modal').classList.remove('hidden'); }
+        
+        // Chat / Inv / Support Logic (Minified for brevity as they work fine)
+        async function initUserSupport() { const res = await fetch('/api/support/active'); const t = await res.json(); if (t) { activeTicketId = t.id; document.getElementById('support-create-view').classList.add('hidden'); document.getElementById('support-chat-view').classList.remove('hidden'); loadChatMessages(); if(!chatInterval) chatInterval = setInterval(loadChatMessages, 3000); } else { activeTicketId = null; if(chatInterval) clearInterval(chatInterval); document.getElementById('support-create-view').classList.remove('hidden'); document.getElementById('support-chat-view').classList.add('hidden'); } }
+        async function createTicket() { const msg = document.getElementById('support-init-msg').value; if(!msg) return showToast('Error', 'error'); const res = await fetch('/api/support/create', { method: 'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({message: msg}) }); const d = await res.json(); if(d.success) { document.getElementById('support-init-msg').value = ''; initUserSupport(); } }
+        async function loadChatMessages() { if(!activeTicketId) return; const res = await fetch(`/api/support/chat/${activeTicketId}`); const d = await res.json(); if (d.closed) { activeTicketId = null; if (chatInterval) clearInterval(chatInterval); showToast('Closed', 'info'); initUserSupport(); return; } const c = document.getElementById('chat-messages'); c.innerHTML = ''; d.forEach(m => { const isAdmin = m.is_admin === 1; const cls = isAdmin ? 'chat-admin' : (m.sender_steamid === currentUser.steamid ? 'chat-me' : 'chat-other'); const s = isAdmin ? 'Admin' : m.sender_name; c.innerHTML += `<div class="chat-bubble ${cls}"><b>${s}:</b> ${m.message}</div>`; }); c.scrollTop = c.scrollHeight; }
+        async function sendChatMessage() { const i = document.getElementById('chat-input'); const m = i.value; if(!m || !activeTicketId) return; await fetch('/api/support/send', { method: 'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ticketId: activeTicketId, message: m}) }); i.value = ''; loadChatMessages(); }
+        async function closeTicketByUser() { if(!confirm('End?')) return; await fetch('/api/support/close', { method: 'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ticketId: activeTicketId}) }); initUserSupport(); }
+        async function loadInventory() { const res=await fetch('/api/inventory'); const items=await res.json(); const g=document.getElementById('inventory-grid'); g.innerHTML=''; if(!items.length) g.innerHTML='<div class="col-span-full text-center text-gray-500">Пусто</div>'; else items.forEach(i=>{ let sp=i.price>0?Math.floor(i.price/2):10; g.innerHTML+=`<div class="glass p-4 rounded-xl relative"><div class="h-24 flex items-center justify-center mb-2"><img src="${i.image_url||'https://files.facepunch.com/rust/item/box.wooden.large_512.png'}" class="h-20 object-contain"></div><div class="text-sm font-bold truncate mb-4 text-center">${i.product_name}</div><div class="grid grid-cols-2 gap-2"><button onclick="showToast('/store в игре','success')" class="bg-rust-primary text-black font-bold text-xs py-2 rounded">ЗАБРАТЬ</button><button onclick="sellItem(${i.id})" class="text-red-500 border border-red-500/20 font-bold text-xs py-2 rounded">ПРОДАТЬ ${sp}₽</button></div></div>`; }); }
+        async function sellItem(id) { if(!confirm('Продать?'))return; const res=await fetch('/api/inventory/sell',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId:id})}); const d=await res.json(); if(d.success){showToast(d.message,'success');document.getElementById('balance').innerText=d.newBalance;loadInventory();}else showToast(d.error,'error'); }
+        async function loadAdminTickets() { const res = await fetch('/api/admin/tickets'); const tickets = await res.json(); document.getElementById('tickets-count-title').innerText = tickets.length; const list = document.getElementById('adm-chat-list'); list.innerHTML = ''; if(tickets.length === 0) list.innerHTML = '<div class="p-2 text-gray-500 text-xs text-center">Нет активных чатов</div>'; tickets.forEach(t => { const activeClass = adminActiveTicketId === t.id ? 'bg-blue-600/20 border-blue-500' : 'bg-white/5 border-white/10 hover:bg-white/10'; list.innerHTML += `<div onclick="adminOpenChat(${t.id}, '${t.username}')" class="cursor-pointer p-3 rounded border ${activeClass} transition"><div class="font-bold text-sm truncate">${t.username}</div><div class="text-xs text-gray-500">${new Date(t.updated_at).toLocaleTimeString()}</div></div>`; }); }
+        async function adminOpenChat(id, username) { adminActiveTicketId = id; document.getElementById('adm-chat-user').innerText = username; document.getElementById('adm-chat-placeholder').classList.add('hidden'); document.getElementById('adm-chat-window').classList.remove('hidden'); loadAdminChatMessages(); if(chatInterval) clearInterval(chatInterval); chatInterval = setInterval(() => { loadAdminTickets(); loadAdminChatMessages(); }, 3000); loadAdminTickets(); }
+        async function loadAdminChatMessages() { if(!adminActiveTicketId) return; const res = await fetch(`/api/support/chat/${adminActiveTicketId}`); if(!res.ok) { adminActiveTicketId = null; document.getElementById('adm-chat-window').classList.add('hidden'); document.getElementById('adm-chat-placeholder').classList.remove('hidden'); return; } const msgs = await res.json(); const container = document.getElementById('adm-chat-messages'); container.innerHTML = ''; msgs.forEach(m => { const isAdmin = m.is_admin === 1; const cls = isAdmin ? 'chat-me' : 'chat-other'; const sender = isAdmin ? 'Вы' : m.sender_name; container.innerHTML += `<div class="chat-bubble ${cls}"><b>${sender}:</b> ${m.message}</div>`; }); container.scrollTop = container.scrollHeight; }
+        async function adminSendMsg() { const input = document.getElementById('adm-chat-input'); const msg = input.value; if(!msg || !adminActiveTicketId) return; await fetch('/api/support/send', { method: 'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ticketId: adminActiveTicketId, message: msg}) }); input.value = ''; loadAdminChatMessages(); }
+        async function adminCloseTicket() { if(!confirm('Close?')) return; await fetch('/api/support/close', { method: 'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ticketId: adminActiveTicketId}) }); adminActiveTicketId = null; document.getElementById('adm-chat-window').classList.add('hidden'); document.getElementById('adm-chat-placeholder').classList.remove('hidden'); loadAdminTickets(); }
+
+        function showToast(msg, type) { const box = document.getElementById('toast-container'); const el = document.createElement('div'); el.className = `px-4 py-3 rounded shadow-lg text-white font-bold animate-bounce ${type==='error'?'bg-red-600':'bg-rust-primary text-black'}`; el.innerText = msg; box.appendChild(el); setTimeout(()=>el.remove(), 3000); }
+    </script>
+</body>
+</html>
